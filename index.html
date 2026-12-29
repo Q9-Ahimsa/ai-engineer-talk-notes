@@ -278,8 +278,10 @@ a.ts::before { content: "▸ "; }
     if (target) target.scrollIntoView({ block: "start" });
   }
 
+  function recent(t) { return Boolean(t.a) && Date.now() - Date.parse(t.a) < 30 * 864e5; }
   var FILTERS = [
     ["start", "Start here", function (t) { return D.start.indexOf(t.p) >= 0; }],
+    ["new", "Added in the last 30 days", recent],
     ["cited", "Cited in practices", function (t) { return t.c > 0; }],
     ["page", D.public ? "With key takeaways" : "With a write-up", function (t) { return t.hp; }],
     ["all", "All talks", function () { return true; }]
@@ -296,6 +298,7 @@ a.ts::before { content: "▸ "; }
       return !ws.length || hit([t.t, t.s.join(" "), t.tp.join(" "), (t.tk || []).join(" "), (t.sec || []).join(" "), t.sum || ""].join(" "), ws);
     });
     if (state.filter === "start" && !ws.length) list.sort(function (a, b) { return D.start.indexOf(a.p) - D.start.indexOf(b.p); });
+    else if (state.filter === "new") list.sort(function (a, b) { return b.a.localeCompare(a.a) || a.t.localeCompare(b.t); });
     else list.sort(function (a, b) { return (b.c - a.c) || (Number(b.hp) - Number(a.hp)) || a.t.localeCompare(b.t); });
     return list;
   }
@@ -306,13 +309,14 @@ a.ts::before { content: "▸ "; }
       html.push('<a class="talk-row" href="#/talk/' + encodeURIComponent(t.p) + '"><div class="t-title">' + esc(title(t)) + "</div>" +
         '<div class="t-meta">' + esc(t.s.join(", ")) + " · " + esc(t.e) + " · " + t.m + " min" +
         (t.c ? '<span class="badge">in ' + t.c + (t.c === 1 ? " practice" : " practices") + "</span>" : "") +
+        (recent(t) ? '<span class="badge">added ' + esc(t.a) + "</span>" : "") +
         (t.hp || D.public ? "" : '<span class="badge">no write-up</span>') + "</div>" +
         (first ? '<div class="t-first">' + esc(first.length > 230 ? first.slice(0, 228) + "…" : first) + "</div>" : "") + "</a>");
     });
     if (list.length > state.shown) html.push('<button class="more" id="more" type="button">Show ' + Math.min(60, list.length - state.shown) + " more</button>");
     if (!list.length) html.push('<p class="lede">No talk matches. Try “All talks” or fewer words.</p>');
     main.innerHTML = html.join("");
-    rail.innerHTML = FILTERS.map(function (x) {
+    rail.innerHTML = FILTERS.filter(function (x) { return x[0] !== "new" || D.talks.some(recent); }).map(function (x) {
       return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (state.filter === x[0]) + '">' + x[1] + '<span class="n">' + num(D.talks.filter(x[2]).length) + "</span></button>";
     }).join("") + '<label for="topic">Topic</label><select id="topic"><option value="">Every topic</option>' +
       topicNames.map(function (n) { return '<option value="' + esc(n) + '"' + (n === state.topic ? " selected" : "") + ">" + esc(n) + " (" + topics[n] + ")</option>"; }).join("") + "</select>";
